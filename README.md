@@ -24,7 +24,7 @@ done
 Three things interact to produce the bug:
 
 1. **Bun's workspace-scoped resolution** (`bun/mod.rs:458`)
-   `find_matching_version` checks workspace-scoped packages _before_ hoisted ones. So `resolve_package("apps/app-b", "vite", "^5.2.0")` returns `vite@6.x`, while `resolve_package("apps/app-a", "vite", "^5.2.0")` returns `vite@7.x` — resolution is workspace-dependent.
+   `find_matching_version` checks workspace-scoped packages _before_ hoisted ones. For example, `@vitejs/plugin-react` declares `vite: "^5.2.0 || ^6 || ^7"` as a peer dep — when resolving this transitively, `resolve_package("apps/app-b", "vite", "^5.2.0")` returns `vite@6.x`, while `resolve_package("apps/app-a", "vite", "^5.2.0")` returns `vite@7.x`. Resolution is workspace-dependent.
 
 2. **Cache key missing workspace_path** (`lib.rs:236`)
    The transitive dependency resolve cache omits `workspace_path` from keys, assuming resolution is workspace-independent:
@@ -42,6 +42,6 @@ Together: random iteration order → different workspace wins the cache → wron
 
 ## Potential fix
 
-Adding a `has_workspace_scoped_resolution()` method to the `Lockfile` trait (returning `true` only for Bun) and including `workspace_path` in cache keys when it returns `true` fixed the issue in my testing — deterministic across 10 runs on both this minimal repro and a real 19-workspace project. Other lockfile backends (pnpm, npm, yarn) keep the existing cache-sharing behavior since they return `false`.
+Adding a `has_workspace_scoped_resolution()` method to the `Lockfile` trait (returning `true` only for Bun) and including `workspace_path` in cache keys when it returns `true` fixed the issue in local testing — deterministic across 10 runs on both this minimal repro and a real 19-workspace project. Other lockfile backends (pnpm, npm, yarn) keep the existing cache-sharing behavior since they return `false`.
 
-There might be a better approach though — I'm not deeply familiar with the codebase.
+Open to better approaches if there's a cleaner way to handle this.
